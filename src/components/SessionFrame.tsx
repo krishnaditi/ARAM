@@ -117,7 +117,7 @@ export default function SessionFrame({
               type="button"
               className="chat-head-btn"
               onClick={() => setDevOpen((v) => !v)}
-              title="Review tools (dev/mock only)"
+              title="Review tools (dev only)"
             >
               🛠
             </button>

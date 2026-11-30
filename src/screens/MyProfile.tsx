@@ -73,7 +73,7 @@ export default function MyProfile() {
     try {
       const result = await api.renameChild(childId, name)
       if (!result.ok) {
-        setError(t('profile.nicknameInvalid'))
+        setError(t(result.reason === 'taken' ? 'profile.nicknameTaken' : 'profile.nicknameInvalid'))
         return
       }
       s.setNickname(result.nickname ?? name)

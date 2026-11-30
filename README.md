@@ -84,7 +84,7 @@ flowchart LR
   UI --> Audio
   UI -- "HTTPS JSON (VITE_API_URL)" --> API
   API -- "psycopg" --> RPC --> Tables
-  UI -- "HTTPS JSON (VITE_CHAT_API_URL)" --> Coun
+  UI -- "HTTPS JSON (VITE_API_URL)" --> Coun
   Coun -- "API key stays here" --> OR
 ```
 
@@ -93,8 +93,9 @@ Key principles:
 - **The browser never talks to the database or to OpenRouter directly.** Everything goes
   through the FastAPI service, and all sensitive logic (PIN hashing, consent rules, face
   duplicate checks, safeguarding writes) runs inside PostgreSQL functions.
-- **Mock mode.** With no `VITE_API_URL`, the app runs entirely in the browser using a
-  local mock in `src/lib/api.ts`, so the UI can be reviewed with no backend at all.
+- **No mock mode.** Every account lives in the hosted database, so a student can sign
+  in from any device. A production build refuses to run without a public `https`
+  `VITE_API_URL`, so a build that cannot reach the database can never be deployed.
 - **Faces never leave as photos.** The camera frame is turned into a 128-number descriptor
   on the device; only that descriptor is sent.
 
@@ -159,40 +160,40 @@ npm run preview    # serve the production build
 npm run lint       # oxlint
 ```
 
-**Mock mode (no backend).** Leave `VITE_API_URL` empty. Accounts, faces and logins are
-kept in the browser's localStorage. To recover a forgotten test login, run
-`JSON.parse(localStorage.getItem('aram.mock.child'))` in the browser console.
-
-**Full local stack.**
+There is no mock/offline mode. Local development uses the same hosted Supabase
+database as production (or a separate Supabase project for testing).
 
 ```bash
-sudo docker compose up -d --build     # PostgreSQL 16 + API on :8000
-cp .env.example .env.local            # set VITE_API_URL=http://localhost:8000
-npm run dev
-```
-
-Apply any migrations newer than your database volume with `supabase migration up` or `psql`.
-
-**Counsellor chat only (rest of the app stays in mock mode).**
-
-```bash
+# 1. Backend, pointed at Supabase
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-echo "OPENROUTER_API_KEY=sk-or-..." > .env
+cp .env.example .env          # fill in DATABASE_URL (Session pooler) and OPENROUTER_API_KEY
 uvicorn main:app --port 8000
+
+# 2. Frontend (new terminal, repo root)
+cp .env.example .env.local    # leave VITE_API_URL empty
+npm run dev                   # http://localhost:5173, or http://<laptop-ip>:5173 on a phone
 ```
 
-Then set `VITE_CHAT_API_URL=http://localhost:8000` in the frontend `.env` and restart
-`npm run dev`. The chat endpoint does not need the database.
+In dev, Vite forwards `/api` to `API_PROXY_TARGET` (default `http://localhost:8000`), so
+the laptop and every phone on the same Wi-Fi reach the same backend with no CORS setup.
+
+**Database admin** (`scripts/db_admin.py`, reads `DATABASE_URL` from `backend/.env`):
+
+```bash
+backend/.venv/bin/python scripts/db_admin.py status       # migrations applied, row counts
+backend/.venv/bin/python scripts/db_admin.py migrate      # apply new migrations
+backend/.venv/bin/python scripts/db_admin.py wipe-users   # delete all students + staff (keeps admin)
+```
 
 ## Environment variables
 
 | Variable | Where | Purpose |
 |---|---|---|
-| `VITE_API_URL` | Frontend | Backend base URL. Empty = mock mode |
-| `VITE_CHAT_API_URL` | Frontend | Backend for the chat only. Defaults to `VITE_API_URL` |
-| `DATABASE_URL` | Backend | PostgreSQL connection string |
+| `VITE_API_URL` | Frontend | Public `https` URL of the API. Required for builds; leave empty in dev (Vite proxy) |
+| `API_PROXY_TARGET` | Frontend (dev only) | Where the dev proxy sends `/api`. Default `http://localhost:8000` |
+| `DATABASE_URL` | Backend | Supabase **Session pooler** connection string (the direct host is IPv6-only; Render can't reach it) |
 | `FRONTEND_ORIGIN` | Backend | Comma-separated CORS origins (e.g. the Vercel domain) |
 | `FRONTEND_ORIGIN_REGEX` | Backend | Optional pattern for Vercel preview URLs |
 | `OPENROUTER_API_KEY` | Backend only | OpenRouter key. Never put it in a `VITE_` variable |
@@ -273,6 +274,7 @@ to anonymous clients. Migrations, applied in order:
 | `0009_child_email.sql` | Required, unique, lower-cased email at signup |
 | `0010_forgot_pin.sql` | Look up and reset PIN by email (audited) |
 | `0011_profile_email.sql` | Email in the profile response |
+| `0012_unique_nickname_login.sql` | Unique nicknames (case, spacing and Unicode-insensitive); login by nickname alone, any device |
 
 ER diagram: [`docs/ERD.md`](docs/ERD.md).
 
@@ -328,7 +330,7 @@ native-speaker review, especially the safeguarding items.
 
 | Part | Service | Notes |
 |---|---|---|
-| Frontend | Vercel | `npm run build`, output `dist`. Set `VITE_API_URL` (and/or `VITE_CHAT_API_URL`) |
+| Frontend | Vercel | `npm run build`, output `dist`. Set `VITE_API_URL` to the Render URL (the build fails without it) |
 | API | Render (`render.yaml`, free plan, Singapore) | Set `DATABASE_URL`, `FRONTEND_ORIGIN`, `OPENROUTER_API_KEY`. Free plan sleeps after ~15 min |
 | Database | Supabase (Mumbai) | Apply new migrations with `supabase db push` before deploying code that needs them |
 
@@ -342,7 +344,7 @@ src/
   components/    Screen, SessionFrame, ChatStream, PinEntry, MicButton, VoiceControls, …
   data/          clusters.ts (topic taxonomy: ids, flags, cross-links)
   i18n/          en, hi, ta, te, ml JSON + setup
-  lib/           api.ts (mock + backend), counsellorApi.ts, faceApi.ts, useCamera.ts, …
+  lib/           api.ts (backend calls), counsellorApi.ts, faceApi.ts, useCamera.ts, …
   speech/        spokenKeys.ts, audioTts.ts, useSpeak.ts (voice out); webSpeech.ts (voice in)
   state/         onboardingStore.ts, sessionStore.ts
   styles/        CSS
@@ -366,7 +368,6 @@ docs/            ERD.md, ARAM_Documentation.docx
 - **Chat crisis signals are not recorded** for staff yet; they only show helplines.
 - **Email is not verified:** anyone who knows a student's email can reset their PIN.
 - **Admin password** `admin` / `aram-admin` is in the frontend code and shown on screen.
-- **Staff accounts** in mock mode are local demo data.
 - **Native-speaker review** of all non-English text and audio.
 - **English `s04.title` clip** is missing. The `new_audio/` folder duplicates committed clips.
 - **DPDP:** verifiable parental consent, retention policy, breach process, hosting DPA.

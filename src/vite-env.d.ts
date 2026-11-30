@@ -2,7 +2,8 @@
 /// <reference types="vite-plugin-pwa/client" />
 
 interface ImportMetaEnv {
-  readonly VITE_API_URL: string
+  /** Public https URL of the ARAM API. Required for builds; empty in dev (Vite proxies /api). */
+  readonly VITE_API_URL?: string
 }
 
 interface ImportMeta {

@@ -21,10 +21,9 @@ import counsellor
 # which always wins because load_dotenv never overrides variables already set.
 load_dotenv(Path(__file__).parent / ".env")
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://aram:aram-local-only@localhost:5432/aram",
-)
+# Hosted Supabase. Use the "Session pooler" connection string from the Supabase dashboard
+# (Connect > Session pooler): Supabase's direct host is IPv6-only and Render cannot reach it.
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 # Comma-separated so production can list the Vercel domain alongside localhost.
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
 ALLOWED_ORIGINS = [origin.strip() for origin in FRONTEND_ORIGIN.split(",") if origin.strip()]
@@ -48,6 +47,8 @@ async def lifespan(_app: FastAPI):
     """Marks the boot in the Render log, so a cold start shows up as an event rather
     than having to be inferred from a gap in the timestamps."""
     logger.info("ARAM API started (cold start) - pid %s", os.getpid())
+    if not DATABASE_URL:
+        logger.error("DATABASE_URL is not set: every student endpoint will return 503 until it is.")
     yield
 
 
@@ -240,10 +241,17 @@ class AdminLogin(BaseModel):
 
 
 def db() -> psycopg.Connection[Any]:
+    if not DATABASE_URL:
+        raise HTTPException(status_code=503, detail="Database unavailable")
     try:
         # Fail fast: an unreachable database must give a 503, not a request that hangs.
-        return psycopg.connect(DATABASE_URL, connect_timeout=5)
+        # prepare_threshold=None: Supabase's pooler (in transaction mode) cannot keep
+        # server-side prepared statements, and psycopg would otherwise create them.
+        return psycopg.connect(DATABASE_URL, connect_timeout=10, prepare_threshold=None)
     except psycopg.Error as error:
+        # The reason goes to the Render log (the server's message never contains the
+        # password); the browser only ever sees the generic 503.
+        logger.error("database connection failed: %s", str(error).strip().splitlines()[0][:300])
         raise HTTPException(status_code=503, detail="Database unavailable") from error
 
 
@@ -274,10 +282,12 @@ def create_student(payload: StudentCreate) -> dict[str, str]:
                 (payload.emis, payload.language, payload.nickname, payload.age_group, payload.pin, payload.email),
             ).fetchone()
     except psycopg.errors.UniqueViolation as error:
-        if error.diag.constraint_name != "idx_child_email_unique":
-            raise
         # A fixed code, not a sentence: the app translates it into the child's language.
-        raise HTTPException(status_code=409, detail="email_taken") from error
+        if error.diag.constraint_name == "idx_child_nickname_unique":
+            raise HTTPException(status_code=409, detail="nickname_taken") from error
+        if error.diag.constraint_name == "idx_child_email_unique":
+            raise HTTPException(status_code=409, detail="email_taken") from error
+        raise
     return {"child_id": str(row[0])}
 
 
@@ -323,10 +333,16 @@ def student_profile(child_id: str) -> dict[str, Any]:
 
 @app.post("/api/students/{child_id}/nickname")
 def rename_student(child_id: str, payload: NicknameInput) -> dict[str, Any]:
-    with db() as connection:
-        row = connection.execute(
-            "SELECT update_child_nickname(%s, %s)", (child_id, payload.nickname)
-        ).fetchone()
+    try:
+        with db() as connection:
+            row = connection.execute(
+                "SELECT update_child_nickname(%s, %s)", (child_id, payload.nickname)
+            ).fetchone()
+    except psycopg.errors.UniqueViolation as error:
+        # Two renames racing for the same nickname: the index decides, the loser is told.
+        if error.diag.constraint_name != "idx_child_nickname_unique":
+            raise
+        return {"ok": False, "reason": "taken"}
     return row[0]
 
 

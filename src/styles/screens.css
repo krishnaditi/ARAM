@@ -1308,40 +1308,6 @@
   flex: 1;
 }
 
-/* Dev/test-only affordance (mock backend only, see S10Home) — deliberately styled
-   to look like a debug tool, never mistaken for real product UI. */
-.dev-test-card {
-  border: 1.5px dashed #d9a441;
-  background: #fffaf0;
-  border-radius: 1.2rem;
-  padding: 1.2rem;
-  margin: 0 1.4rem 1.2rem;
-}
-.dev-test-title {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #8a5a00;
-  margin-bottom: 0.4rem;
-}
-.dev-test-sub {
-  font-size: 1rem;
-  color: #9a7328;
-  line-height: 1.4;
-  margin-bottom: 0.8rem;
-}
-.dev-test-btn {
-  background: #d9a441;
-  color: #fff;
-  border: none;
-  border-radius: 0.8rem;
-  padding: 0.8rem;
-  font-size: 1.1rem;
-  font-weight: 700;
-  cursor: pointer;
-  width: 100%;
-  font-family: inherit;
-}
-
 /* Inline button spinner — for a control that stays put while it waits, rather than
    dimming and leaving the person to wonder whether their tap registered. */
 @keyframes btnSpin {

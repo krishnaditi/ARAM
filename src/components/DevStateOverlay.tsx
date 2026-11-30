@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useOnboarding } from '../state/onboardingStore'
 import { useSession } from '../state/sessionStore'
-import { backendBaseUrl, isBackendConfigured } from '../lib/backendClient'
+import { backendBaseUrl } from '../lib/backendClient'
 import { getTimings, subscribeToTimings, SLOW_REQUEST_MS } from '../lib/apiTiming'
 import { isDebugOverlayEnabled } from '../lib/devTools'
 
@@ -13,7 +13,7 @@ import { isDebugOverlayEnabled } from '../lib/devTools'
  * persisted state the child cannot see — most often `childId`, which is what makes the
  * nickname field appear or vanish on S09. Printing it turns a mystery into a glance.
  *
- * Gated by isDebugOverlayEnabled(), so it is present in dev and on the mock, and can be
+ * Gated by isDebugOverlayEnabled(), so it is present in dev, and can be
  * switched on for one device in production via localStorage.
  */
 export default function DevStateOverlay() {
@@ -72,7 +72,7 @@ export default function DevStateOverlay() {
       </div>
       <div className="dbg-body">
         <Row k="route" v={pathname} />
-        <Row k="backend" v={isBackendConfigured ? backendBaseUrl : 'MOCK (no VITE_API_URL)'} />
+        <Row k="backend" v={backendBaseUrl} />
 
         <div className="dbg-sec">account</div>
         <Row k="childId" v={childId ?? '— none on this device'} warn={!childId} />

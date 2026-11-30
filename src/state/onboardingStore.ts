@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Language } from '../i18n'
 import { setLanguage as applyLanguage } from '../i18n'
+import { lookupEmis } from '../lib/emisLookup'
 
 export interface DobParts {
   day: string
@@ -91,8 +92,16 @@ interface OnboardingState {
   setSpeechOn: (v: boolean) => void
   markSpeechHintSeen: () => void
   commitChild: (childId: string, ageGroup: string) => void
-  /** Adopts an account this device has never seen, after a server-side login. */
-  adoptChild: (account: { childId: string; nickname: string; language: Language; ageGroup: string; faceRegistered: boolean }) => void
+  /** Adopts the account that just signed in, replacing whatever this device held before
+   *  (a shared device may have belonged to another student, at another school). */
+  adoptChild: (account: {
+    childId: string
+    nickname: string
+    language: Language
+    ageGroup: string
+    faceRegistered: boolean
+    schoolId: string
+  }) => void
   clearSecrets: () => void
   unlock: () => void
   logout: () => void
@@ -158,9 +167,24 @@ export const useOnboarding = create<OnboardingState>()(
       markSpeechHintSeen: () => set({ speechHintSeen: true }),
       commitChild: (childId, ageGroup) =>
         set({ childId, ageGroup, dob: { ...emptyDob }, pin: '', pinConfirm: '', email: '' }),
-      adoptChild: ({ childId, nickname, language, ageGroup, faceRegistered }) => {
+      adoptChild: ({ childId, nickname, language, ageGroup, faceRegistered, schoolId }) => {
         applyLanguage(language)
-        set({ childId, nickname, language, ageGroup, faceRegistered, dob: { ...emptyDob }, pin: '', pinConfirm: '' })
+        const school = schoolId ? lookupEmis(schoolId) : null
+        set({
+          childId,
+          nickname,
+          language,
+          ageGroup,
+          faceRegistered,
+          isTNGovtSchool: schoolId ? true : false,
+          emis: schoolId,
+          schoolName: school?.schoolName ?? '',
+          district: school?.district ?? '',
+          studentFullName: school?.studentFullName ?? '',
+          dob: { ...emptyDob },
+          pin: '',
+          pinConfirm: '',
+        })
       },
       clearSecrets: () => set({ dob: { ...emptyDob }, pin: '', pinConfirm: '' }),
       unlock: () => set({ unlocked: true }),

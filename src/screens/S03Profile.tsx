@@ -5,7 +5,7 @@ import Screen from '../components/Screen'
 import MicButton from '../components/MicButton'
 import { ROUTES, progressFor } from '../flow'
 import { useOnboarding, deriveAgeGroup } from '../state/onboardingStore'
-import { api } from '../lib/api'
+import { api, cleanNickname } from '../lib/api'
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
@@ -46,20 +46,28 @@ export default function S03Profile() {
 
     setBusy(true)
     try {
+      const nickname = cleanNickname(s.nickname)
+      // Back from a later step and pressing Next again: the account made last time is
+      // still unfinished and would block its own nickname and email. The server only
+      // removes an account with no consent and no sessions, so a finished account
+      // (say, another student's on a shared device) is never touched.
+      if (s.childId) await api.discardAccount(s.childId).catch(() => null)
       const created = await api.createChild({
-        emis: s.emis,
+        emis: s.isTNGovtSchool ? s.emis : '',
         language: s.language,
-        nickname: s.nickname.trim(),
+        nickname,
         ageGroup,
         pin: s.pin,
         email,
       })
       if (!created.ok) {
-        setError(t('s03.errEmailTaken'))
+        setError(t(created.reason === 'nickname_taken' ? 's03.errNicknameTaken' : 's03.errEmailTaken'))
         setBusy(false)
         return
       }
-      // Persist childId + ageGroup; wipe DOB/PIN/email from memory immediately.
+      // Persist childId + ageGroup; wipe DOB/PIN/email from memory immediately. The
+      // nickname is kept in the same canonical form the server stored.
+      s.setNickname(nickname)
       s.commitChild(created.childId, ageGroup)
       nav(ROUTES.parentConsent)
     } catch (err) {

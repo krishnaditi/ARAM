@@ -1,14 +1,31 @@
 import { parseServerTiming, recordTiming } from './apiTiming'
 
-const baseUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '')
+/**
+ * The one backend every request goes to. There is no offline/mock mode: accounts live in
+ * the hosted database so a student can sign in from any device.
+ *
+ * - Production builds bake in VITE_API_URL (the Render URL). vite.config.ts refuses to
+ *   build without it, so a build that cannot reach the database can never be deployed.
+ * - In `npm run dev` it is normally left empty: requests go to the dev server's own
+ *   origin and Vite proxies /api to the local FastAPI. That is what lets a phone on the
+ *   same Wi-Fi use the app, since "localhost" on a phone means the phone itself.
+ */
+export const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').trim().replace(/\/$/, '')
 
-export const isBackendConfigured = Boolean(baseUrl)
+/** The URL the app is talking to. Shown in the debug overlay. */
+export const backendBaseUrl = API_BASE || `${typeof location === 'undefined' ? '' : location.origin} (dev proxy)`
 
-/** The URL the app is talking to. Shown in the debug overlay; never used for requests. */
-export const backendBaseUrl = baseUrl ?? ''
+/**
+ * Render's free plan sleeps after ~15 minutes idle and takes 30-60 s to wake. Pinging the
+ * no-database health check as soon as the app opens starts that wake-up while the child is
+ * still on the welcome or login screen, instead of when they press "Sign in".
+ */
+export function wakeBackend(): void {
+  void fetch(`${API_BASE}/live`, { method: 'GET', cache: 'no-store' }).catch(() => {})
+}
 
 export async function backendRequest<T>(path: string, options?: RequestInit): Promise<T> {
-  if (!baseUrl) throw new Error('API is not configured')
+  const baseUrl = API_BASE
   // Single choke point for every call in the app, so timing every request costs one
   // wrapper here rather than a change at each call site.
   const method = options?.method ?? 'GET'

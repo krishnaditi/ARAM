@@ -31,7 +31,6 @@ export default function S09Login() {
   const [faceActive, setFaceActive] = useState(false)
   const [faceResult, setFaceResult] = useState<FaceResult>('none')
   const adoptChild = useOnboarding((s) => s.adoptChild)
-  const emis = useOnboarding((s) => s.emis)
   const [signInName, setSignInName] = useState('')
 
   // Warms up the recognition model as soon as face login is an option on this screen, so
@@ -50,6 +49,7 @@ export default function S09Login() {
       language: (account.language ?? 'en') as Parameters<typeof setLanguage>[0],
       ageGroup: account.ageGroup ?? '',
       faceRegistered: Boolean(account.faceRegistered),
+      schoolId: account.schoolId ?? '',
     })
     unlock()
     const ctx = await api.getReturningContext(account.childId!).catch(() => null)
@@ -61,15 +61,11 @@ export default function S09Login() {
     setBusy(true)
     setError(null)
     try {
-      const result = await api.loginWithPin(signInName.trim(), pin, emis)
+      const result = await api.loginWithPin(signInName, pin)
       if (result.ok) return adoptAndEnter(result)
       setPin('')
       setError(
-        result.reason === 'locked'
-          ? t('s09.lockedSub')
-          : result.reason === 'ambiguous'
-            ? 'More than one account matches. Ask a teacher to help you sign in.'
-            : 'That name and PIN did not match an account.',
+        result.reason === 'locked' ? t('s09.lockedSub') : 'That name and PIN did not match an account.',
       )
     } catch {
       setError('We could not reach the server. Please try again.')
@@ -90,7 +86,7 @@ export default function S09Login() {
         setFaceResult('noFace')
         return
       }
-      const result = await api.loginWithFace(Array.from(descriptor), emis)
+      const result = await api.loginWithFace(Array.from(descriptor))
       if (result.ok) return adoptAndEnter(result)
       setFaceResult('mismatch')
     } catch {

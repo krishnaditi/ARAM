@@ -6,7 +6,7 @@ import { MERGED_IDS, taxStats, validateTaxonomy } from '../data/clusters'
  * integrity check, audit log, and the staff-flag / instant-typing toggles.
  *
  * Never shown to a child: it is only reachable in a dev build or while the app is
- * running on the local mock, via the 🛠 button in the chat header.
+ * running `npm run dev`, via the 🛠 button in the chat header.
  */
 
 export interface DevRow {

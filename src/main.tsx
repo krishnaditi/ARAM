@@ -7,6 +7,11 @@ import './styles/screens.css'
 import './styles/session.css'
 import './styles/devtools.css'
 import App from './App'
+import { wakeBackend } from './lib/backendClient'
+import { clearLegacyLocalAccounts } from './lib/legacyCleanup'
+
+clearLegacyLocalAccounts()
+wakeBackend()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

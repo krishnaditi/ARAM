@@ -6,7 +6,6 @@ import { ROUTES } from '../flow'
 import { useOnboarding } from '../state/onboardingStore'
 import { useSession } from '../state/sessionStore'
 import { api, type ReturningContext } from '../lib/api'
-import { isBackendConfigured } from '../lib/backendClient'
 import { useGreeting } from '../lib/useGreeting'
 import { PERSONAS } from '../assessment/personas'
 
@@ -26,16 +25,6 @@ export default function S10Home() {
       logout()
       nav(ROUTES.login)
     }
-  }
-
-  // Dev/test only: simulate a clinician alert so the S11 re-offer screen can be
-  // exercised. Real session content (mood tracking / concerning-conversation
-  // detection) is what would set this for real — not built yet — so there is
-  // otherwise no way to reach S11. Never shown against a real backend.
-  const onSimulateAlert = async () => {
-    await api.devSimulateClinicianAlert()
-    logout()
-    nav(ROUTES.login)
   }
 
   useEffect(() => {
@@ -199,18 +188,6 @@ export default function S10Home() {
           </div>
         </div>
 
-        {!isBackendConfigured && (
-          <div className="dev-test-card">
-            <div className="dev-test-title">🧪 Test tools (mock backend only — hidden once PostgreSQL API is connected)</div>
-            <div className="dev-test-sub">
-              Nothing sets a real clinician alert yet — that comes from session content, which isn't built.
-              Use this to test the S11 re-offer screen.
-            </div>
-            <button className="dev-test-btn" onClick={onSimulateAlert}>
-              Simulate clinician alert → logout → log back in
-            </button>
-          </div>
-        )}
         <div style={{ height: '0.8rem' }} />
         </div>
       </div>

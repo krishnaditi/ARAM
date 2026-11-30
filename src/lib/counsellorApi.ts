@@ -1,14 +1,10 @@
+import { API_BASE } from './backendClient'
+
 /**
  * Talks to the backend's /api/chat, which holds the OpenRouter key and the counsellor
- * prompt. VITE_CHAT_API_URL lets the chat use a backend while the rest of the app stays
- * in offline mock mode; otherwise it uses the same backend as everything else.
+ * prompt. It uses the same backend as everything else (see backendClient.ts).
  */
-const baseUrl = (
-  (import.meta.env.VITE_CHAT_API_URL as string | undefined) ||
-  (import.meta.env.VITE_API_URL as string | undefined)
-)?.replace(/\/$/, '')
-
-export const isChatConfigured = Boolean(baseUrl)
+const baseUrl = API_BASE
 
 export interface ChatTopic {
   title: string
@@ -53,7 +49,6 @@ export async function askCounsellor(
   /** 'direct' = a buddy chat opened from the dashboard, with no topics or assessment. */
   entry: 'session' | 'direct' = 'session',
 ): Promise<ChatResult> {
-  if (!baseUrl) return { ok: false, reason: 'not_configured' }
   let recent = messages.slice(-MAX_TURNS)
   // Keep the history starting on the student's side after trimming.
   while (recent.length && recent[0].role === 'assistant' && recent.length !== messages.length) recent = recent.slice(1)

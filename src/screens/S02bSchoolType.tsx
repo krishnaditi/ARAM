@@ -8,6 +8,8 @@ export default function S02bSchoolType() {
   const nav = useNavigate()
   const { t } = useTranslation()
   const setIsTNGovtSchool = useOnboarding((s) => s.setIsTNGovtSchool)
+  const setEmis = useOnboarding((s) => s.setEmis)
+  const setSchoolLookup = useOnboarding((s) => s.setSchoolLookup)
 
   const onYes = () => {
     setIsTNGovtSchool(true)
@@ -15,6 +17,10 @@ export default function S02bSchoolType() {
   }
   const onNo = () => {
     setIsTNGovtSchool(false)
+    // Not at a TN government school: no school code may ride along into the new account,
+    // including one left on this device by an earlier signup.
+    setEmis('')
+    setSchoolLookup({ schoolName: '', district: '', studentFullName: '' })
     nav(ROUTES.profile)
   }
 
