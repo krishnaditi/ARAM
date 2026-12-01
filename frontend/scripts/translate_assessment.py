@@ -3,9 +3,9 @@
 Machine first-pass translation of the assessment questions (the `assessment` section of
 src/i18n/en.json) into Hindi, Tamil, Telugu and Malayalam, through OpenRouter.
 
-    python3 scripts/translate_assessment.py            # all four languages
-    python3 scripts/translate_assessment.py ta ml      # just these
-    python3 scripts/translate_assessment.py --keys persona,red.bandT   # only new strings,
+    python3 frontend/scripts/translate_assessment.py            # all four languages
+    python3 frontend/scripts/translate_assessment.py ta ml      # just these
+    python3 frontend/scripts/translate_assessment.py --keys persona,red.bandT   # only new strings,
                                             # merged into the existing translations
 
 Re-run it whenever the English assessment copy changes. It reads OPENROUTER_API_KEY and
@@ -48,7 +48,7 @@ Rules:
 
 def env() -> tuple[str, str]:
     values = {}
-    env_file = ROOT / "backend" / ".env"
+    env_file = ROOT.parent / "backend" / ".env"
     if env_file.exists():
         for line in env_file.read_text().splitlines():
             if "=" in line and not line.lstrip().startswith("#"):

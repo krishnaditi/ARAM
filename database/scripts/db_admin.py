@@ -4,12 +4,12 @@
 Reads DATABASE_URL from the environment or backend/.env. Run it with the backend's
 virtualenv, which already has psycopg:
 
-    backend/.venv/bin/python scripts/db_admin.py status
-    backend/.venv/bin/python scripts/db_admin.py migrate
-    backend/.venv/bin/python scripts/db_admin.py wipe-users          # asks you to type WIPE
-    backend/.venv/bin/python scripts/db_admin.py wipe-users --yes    # no prompt
-    backend/.venv/bin/python scripts/db_admin.py keepalive https://aram-api-5g3z.onrender.com/health
-    backend/.venv/bin/python scripts/db_admin.py keepalive --off
+    backend/.venv/bin/python database/scripts/db_admin.py status
+    backend/.venv/bin/python database/scripts/db_admin.py migrate
+    backend/.venv/bin/python database/scripts/db_admin.py wipe-users          # asks you to type WIPE
+    backend/.venv/bin/python database/scripts/db_admin.py wipe-users --yes    # no prompt
+    backend/.venv/bin/python database/scripts/db_admin.py keepalive https://aram-api-5g3z.onrender.com/health
+    backend/.venv/bin/python database/scripts/db_admin.py keepalive --off
 
 Applied migrations are recorded in supabase_migrations.schema_migrations, the same table
 the Supabase CLI uses, so `supabase migration list` agrees with this script.
@@ -35,7 +35,7 @@ MIGRATIONS = ROOT / "supabase" / "migrations"
 
 
 def connect() -> psycopg.Connection:
-    load_dotenv(ROOT / "backend" / ".env")
+    load_dotenv(ROOT.parent / "backend" / ".env")
     url = os.getenv("DATABASE_URL", "").strip()
     if not url:
         sys.exit("DATABASE_URL is not set (environment or backend/.env).")

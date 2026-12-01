@@ -59,7 +59,7 @@ flowchart LR
     UI["React 19 + TypeScript app<br/>(Vite build)"]
     Store["Zustand stores<br/>onboarding (persisted, no secrets)<br/>session (memory only)"]
     Face["face-api.js on TF.js<br/>(face → 128 numbers, on device)"]
-    Audio["Pre-recorded MP3 clips<br/>public/audio/{lang}"]
+    Audio["Pre-recorded MP3 clips<br/>frontend/public/audio/{lang}"]
   end
 
   subgraph Vercel["Vercel (static hosting + CDN)"]
@@ -103,16 +103,16 @@ Key principles:
 
 | Feature | Technology |
 |---|---|
-| UI and screens | React 19, TypeScript 5.7, Vite 8 (Rolldown), plain CSS (`src/styles`) |
+| UI and screens | React 19, TypeScript 5.7, Vite 8 (Rolldown), plain CSS (`frontend/src/styles`) |
 | Routing and consent guards | react-router-dom 7 (`RequireConsent`, `RequireAccount`, `RequireStaff` in `App.tsx`) |
 | App state | Zustand 5. `onboardingStore` (persisted to localStorage, secrets excluded), `sessionStore` (memory only) |
-| Translations | i18next + react-i18next, `src/i18n/{en,hi,ta,te,ml}.json` |
+| Translations | i18next + react-i18next, `frontend/src/i18n/{en,hi,ta,te,ml}.json` |
 | Installable / offline | vite-plugin-pwa (Workbox). Voice clips are precached; face models cached on first use |
-| Face registration and login | `@vladmandic/face-api` on TensorFlow.js (WebGL, CPU fallback), models in `public/models` |
-| Voice out (ARAM speaks) | Pre-rendered MP3 clips made with AI4Bharat **Indic Parler-TTS** (`scripts/render_tts.py`, run on Colab) |
-| Voice in (dictation) | Browser Web Speech API behind `src/speech/ISpeech.ts` (`MicButton`) |
+| Face registration and login | `@vladmandic/face-api` on TensorFlow.js (WebGL, CPU fallback), models in `frontend/public/models` |
+| Voice out (ARAM speaks) | Pre-rendered MP3 clips made with AI4Bharat **Indic Parler-TTS** (`frontend/scripts/render_tts.py`, run on Colab) |
+| Voice in (dictation) | Browser Web Speech API behind `frontend/src/speech/ISpeech.ts` (`MicButton`) |
 | Backend API | Python 3.12, FastAPI 0.116, Pydantic 2, Uvicorn, psycopg 3 |
-| Database | PostgreSQL 16 / Supabase, `pgcrypto` (bcrypt), migrations in `supabase/migrations` |
+| Database | PostgreSQL 16 / Supabase, `pgcrypto` (bcrypt), migrations in `database/supabase/migrations` |
 | Counsellor chat | OpenRouter chat completions API, model `google/gemma-4-26b-a4b-it:free` (configurable) |
 | Hosting | Vercel (frontend), Render (API, Singapore), Supabase (database, Mumbai) |
 | Lint / typecheck | oxlint, `tsc -b` |
@@ -153,6 +153,7 @@ Requirements: Node 22 (the npm scripts run it through `npx node@22`), Python 3.1
 backend, Docker for the local database.
 
 ```bash
+cd frontend
 npm install
 npm run dev        # http://localhost:5173 (also on your LAN for phone testing)
 npm run build      # typecheck + production build -> dist/
@@ -171,7 +172,8 @@ pip install -r requirements.txt
 cp .env.example .env          # fill in DATABASE_URL (Session pooler) and OPENROUTER_API_KEY
 uvicorn main:app --port 8000
 
-# 2. Frontend (new terminal, repo root)
+# 2. Frontend (new terminal)
+cd frontend
 cp .env.example .env.local    # leave VITE_API_URL empty
 npm run dev                   # http://localhost:5173, or http://<laptop-ip>:5173 on a phone
 ```
@@ -179,12 +181,12 @@ npm run dev                   # http://localhost:5173, or http://<laptop-ip>:517
 In dev, Vite forwards `/api` to `API_PROXY_TARGET` (default `http://localhost:8000`), so
 the laptop and every phone on the same Wi-Fi reach the same backend with no CORS setup.
 
-**Database admin** (`scripts/db_admin.py`, reads `DATABASE_URL` from `backend/.env`):
+**Database admin** (`database/scripts/db_admin.py`, reads `DATABASE_URL` from `backend/.env`):
 
 ```bash
-backend/.venv/bin/python scripts/db_admin.py status       # migrations applied, row counts
-backend/.venv/bin/python scripts/db_admin.py migrate      # apply new migrations
-backend/.venv/bin/python scripts/db_admin.py wipe-users   # delete all students + staff (keeps admin)
+backend/.venv/bin/python database/scripts/db_admin.py status       # migrations applied, row counts
+backend/.venv/bin/python database/scripts/db_admin.py migrate      # apply new migrations
+backend/.venv/bin/python database/scripts/db_admin.py wipe-users   # delete all students + staff (keeps admin)
 ```
 
 ## Environment variables
@@ -239,7 +241,7 @@ The full request and response shapes are in the team documentation.
 
 ## Counsellor chat (LLM)
 
-After the student confirms their topics, `src/screens/CounsellorChat.tsx` opens a chat.
+After the student confirms their topics, `frontend/src/screens/CounsellorChat.tsx` opens a chat.
 Each turn the app sends the topics (in English), the feelings, the student's language and
 the conversation so far to `POST /api/chat`. `backend/counsellor.py` adds the system prompt
 and calls OpenRouter. Nothing is stored; the transcript lives only on that screen.
@@ -280,7 +282,7 @@ ER diagram: [`docs/ERD.md`](docs/ERD.md).
 
 ## Face recognition
 
-`src/lib/faceApi.ts`. Tiny Face Detector, 68-point landmarks and the face recognition net
+`frontend/src/lib/faceApi.ts`. Tiny Face Detector, 68-point landmarks and the face recognition net
 produce a 128-number descriptor. Matching is Euclidean distance: **< 0.6** is the same
 person for login; for duplicate signups **< 0.45** blocks and **0.45–0.6** stores nothing
 and flags for staff review. Detection tries a cheap pass, a fresh frame, then larger inputs,
@@ -290,19 +292,19 @@ detection timings and frame brightness.
 
 ## Voice
 
-- **ARAM speaks** from pre-recorded MP3s in `public/audio/{en,hi,ta,te,ml}/<key>.mp3`.
-  `src/speech/spokenKeys.ts` lists which lines each screen speaks; the session screens
+- **ARAM speaks** from pre-recorded MP3s in `frontend/public/audio/{en,hi,ta,te,ml}/<key>.mp3`.
+  `frontend/src/speech/spokenKeys.ts` lists which lines each screen speaks; the session screens
   speak lines from the `sessionSpeech` i18n section chosen by what the child tapped.
   Option lists are not read aloud. A mute toggle is on every speaking screen.
-- **Rendering clips:** `python3 scripts/render_tts.py --dry-run` shows every line;
-  `--emit-colab` writes `scripts/aram_colab_render.py`, which runs on a free Colab T4 GPU
+- **Rendering clips:** `python3 frontend/scripts/render_tts.py --dry-run` shows every line;
+  `--emit-colab` writes `frontend/scripts/aram_colab_render.py`, which runs on a free Colab T4 GPU
   and only renders missing clips. Clip names must match the i18n key exactly.
 - **Never spoken:** nicknames, PINs and any string with `{{...}}`. Emergency and S11 are
   tap-to-play only. The live chat is not spoken.
 
 ## Languages
 
-English, Hindi, Tamil, Telugu, Malayalam. All copy is in `src/i18n/*.json`. The topic
+English, Hindi, Tamil, Telugu, Malayalam. All copy is in `frontend/src/i18n/*.json`. The topic
 taxonomy, chat UI and spoken lines are translated in all five. The counsellor model is told
 which language to reply in. Translations other than English are a first pass and need
 native-speaker review, especially the safeguarding items.
@@ -323,42 +325,54 @@ native-speaker review, especially the safeguarding items.
   the database. Three wrong PINs lock an account.
 - Parent consent and child assent are both required before a session can exist.
 - Session data (topics, chat) is never written to device storage.
-- CSP, HSTS, `X-Frame-Options: DENY` and a strict Permissions-Policy (`vercel.json`).
+- CSP, HSTS, `X-Frame-Options: DENY` and a strict Permissions-Policy (`frontend/vercel.json`).
 - Camera and microphone are only requested after the child opts in.
 
 ## Deployment
 
 | Part | Service | Notes |
 |---|---|---|
-| Frontend | Vercel | `npm run build`, output `dist`. Set `VITE_API_URL` to the Render URL (the build fails without it) |
+| Frontend | Vercel | **Root Directory `frontend`**, `npm run build`, output `dist`. Set `VITE_API_URL` to the Render URL (the build fails without it) |
 | API | Render (`render.yaml`, free plan, Singapore) | Set `DATABASE_URL`, `FRONTEND_ORIGIN`, `OPENROUTER_API_KEY`. Free plan sleeps after ~15 min |
-| Database | Supabase (Mumbai) | Apply new migrations with `supabase db push` before deploying code that needs them |
+| Database | Supabase (Mumbai) | Apply new migrations with `supabase db push --workdir database` before deploying code that needs them |
 
 `backend/Dockerfile` is also available for container hosting.
 
 ## Project structure
 
 ```
-src/
-  screens/       one file per screen (S01…S11, C01…C07, Emergency, ForgotPin, MyProfile, staff)
-  components/    Screen, SessionFrame, ChatStream, PinEntry, MicButton, VoiceControls, …
-  data/          clusters.ts (topic taxonomy: ids, flags, cross-links)
-  i18n/          en, hi, ta, te, ml JSON + setup
-  lib/           api.ts (backend calls), counsellorApi.ts, faceApi.ts, useCamera.ts, …
-  speech/        spokenKeys.ts, audioTts.ts, useSpeak.ts (voice out); webSpeech.ts (voice in)
-  state/         onboardingStore.ts, sessionStore.ts
-  styles/        CSS
-  flow.ts        route map and progress
-  App.tsx        routes and guards
-backend/
-  main.py        FastAPI endpoints
-  counsellor.py  chat prompt, safety net, OpenRouter call
-public/
-  audio/         voice clips per language
-  models/        face-api model weights
-scripts/         render_tts.py, aram_colab_render.py, cluster-audio-texts/
-supabase/migrations/   schema and functions, applied in order
-docs/            ERD.md, ARAM_Documentation.docx
+frontend/                  the web app (Vercel Root Directory)
+  src/
+    screens/               one file per screen (S01…S11, C01…C07, Emergency, ForgotPin, MyProfile, staff)
+    components/            Screen, SessionFrame, ChatStream, PinEntry, MicButton, VoiceControls, …
+    data/                  clusters.ts (topic taxonomy: ids, flags, cross-links)
+    i18n/                  en, hi, ta, te, ml JSON + setup
+    lib/                   api.ts (backend calls), counsellorApi.ts, faceApi.ts, useCamera.ts, …
+    speech/                spokenKeys.ts, audioTts.ts, useSpeak.ts (voice out); webSpeech.ts (voice in)
+    state/                 onboardingStore.ts, sessionStore.ts
+    styles/                CSS
+    flow.ts                route map and progress
+    App.tsx                routes and guards
+  public/
+    audio/                 voice clips per language
+    models/                face-api model weights
+  scripts/                 render_tts.py, aram_colab_render.py, translate_assessment.py, cluster-audio-texts/
+  index.html, package.json, vite.config.ts, tsconfig*.json, vercel.json, .env.example
+backend/                   the API (Render rootDir)
+  main.py                  FastAPI endpoints
+  counsellor.py            chat prompt, safety net, OpenRouter call
+  requirements.txt, Dockerfile, .env.example
+database/
+  supabase/                Supabase CLI project (run CLI commands with --workdir database)
+    migrations/            schema and functions, applied in order
+    local/                 roles needed by the local Docker database
+    config.toml
+  scripts/db_admin.py      migration status / apply / wipe test users
+docs/
+  ARAM_Documentation.docx, ERD.md, build_documentation.cjs
+  prototypes/              approved HTML design prototypes
+docker-compose.yml         local PostgreSQL + API
+render.yaml                Render blueprint for the API
 ```
 
 ## Known gaps before launch
